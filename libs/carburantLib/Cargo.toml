@@ -1,8 +1,12 @@
 [package]
 name = "carburant_lib"
-version = "1.1.0"
+version = "1.2.2"
 edition = "2024"
+license = "AGPL-3.0-or-later"
+authors = ["Nathan H"]
 
 [dependencies]
-serde_json = "1.0.151"
-reqwest = { version = "0.13.4", features = ["blocking", "json", "gzip"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+reqwest = { version = "0.13.5", features = ["blocking", "json", "gzip"] }
