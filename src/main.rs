@@ -1,149 +1,141 @@
-use carburant_lib::{self, CarburantStruct, Value};
-use std::env;
+use carburant_lib::{self, CarburantStruct};
+use anyhow::Result;
+use clap::{Parser, Subcommand};
 
-fn update(long: usize) {
-    if long == 1 {
-        println!("Mise à jour des données en cours...");
-        carburant_lib::update_data();
-    }
-    else{
-        println!("Nombre d'arguments trop élevés !");
+#[derive(Parser)]
+#[command(version, arg_required_else_help = true)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    Update,
+    Search {
+        #[arg(long)]
+        city: Option<String>,
+        #[arg(long)]
+        postal_code: Option<String>,
+        #[arg(long)]
+        address: Option<String>,
+    },
+    Version,
+    Author {
+        #[arg(long)]
+        data: bool,
+        #[arg(long)]
+        lib: bool,
+    },
+    Get {
+        #[arg(long)]
+        lower_price: String,
+        #[arg(long)]
+        city: Option<String>,
+        #[arg(long)]
+        postal_code: Option<String>,
+        #[arg(long)]
+        address: Option<String>,
+    },
+    Infos,
+    List,
+}
+
+fn update() {
+    println!("Mise à jour des données en cours...");
+    match carburant_lib::update_data(){
+        Result::Ok(ret) => {
+            println!("Mise à jour terminée.");
+            ret
+        },
+        Result::Err(e) => eprintln!("{}", e),
     }
 }
 
-fn search(long: usize, args: Vec<String>) {
-    if long == 3 {
-        let stations: Vec<Value> = match args[1].as_str() {
-            "--city" => carburant_lib::search_by_city(args[2].as_str()),
-            "--postal-code" => carburant_lib::search_by_postal_code(args[2].as_str()),
-            "--address" => carburant_lib::search_by_adresse(args[2].as_str()),
-            _ => vec![Value::Null]
-        };
+fn search(city: Option<String>, postal_code: Option<String>, address: Option<String>) {
+    let result = match (city, postal_code, address) {
+        (Some(cit), _, _) => carburant_lib::search_by_city(&cit),
+        (_, Some(cp), _) => carburant_lib::search_by_postal_code(&cp),
+        (_, _, Some(addr)) => carburant_lib::search_by_adresse(&addr),
+        (None, None, None) => {return;},
+    };
 
-        for (i, station) in stations.iter().enumerate() {
-            println!("Station {}: {} \n", i, station);
-        }
-    }
+    match result {
+        Result::Ok(stations) => {for station in stations {println!("Station {}: {:#?} \n", station.id, station)}},
+        Result::Err(e) => eprintln!("{}", e),
+    };
 }
 
-fn version (long: usize) {
-    if long == 1 {
-        println!("La version actuelle de ce programme est : {}", env!("CARGO_PKG_VERSION"));
-    }
-    else{
-        println!("Nombre d'arguments trop élevés !");
-    }
+fn version() {
+    println!("La version actuelle de ce programme est : {}", env!("CARGO_PKG_VERSION"));
 }
 
-fn author(long: usize, args: Vec<String>) {
-    if long == 2 {
-        match args[1].as_str() {
-            "--data" => println!("L'auteur des données utilisés est : {}", carburant_lib::get_data_author()),
-            "--lib" => println!("L'auteur de la librairie des carburants est : {}", carburant_lib::get_lib_author()),
-            _ => println!("L'auteur de ce programme est : {}", env!("CARGO_PKG_AUTHORS"))
-        }
+fn author(data: bool, lib: bool) {
+    if data {
+        println!("L'auteur des données utilisés est : {}", carburant_lib::get_data_author());
     }
-    else{
+    else if lib {
+        println!("L'auteur de la librairie des carburants est : {}", carburant_lib::get_lib_author());
+    }
+    else {
         println!("L'auteur de ce programme est : {}", env!("CARGO_PKG_AUTHORS"));
     }
 }
 
-fn get(long: usize, args: Vec<String>) {
-    let resp: CarburantStruct;
+fn get(lower_price: String, city: Option<String>, postal_code: Option<String>, address: Option<String>) {
+    let (flag, query, result) = match (city.as_deref(), postal_code.as_deref(), address.as_deref()) {
+        (Some(cit), _, _) => ("--city", cit, carburant_lib::search_by_city(cit)),
+        (_, Some(cp), _) => ("--postal-code", cp, carburant_lib::search_by_postal_code(cp)),
+        (_, _, Some(addr)) => ("--address", addr, carburant_lib::search_by_adresse(addr)),
+        (None, None, None) => {return;},
+    };
 
-    if long == 5 {
-        let mode: i32 = match args[1].as_str() {
-            "--lower-price" => 1,
-            _ => 0
-        };
-
-        let data: Vec<Value> = match args[3].as_str() {
-            "--city" => carburant_lib::search_by_city(args[4].as_str()),
-            "--postal-code" => carburant_lib::search_by_postal_code(args[4].as_str()),
-            "--address" => carburant_lib::search_by_adresse(args[4].as_str()),
-            _ => vec![Value::Null]
-        };
-
-        if mode == 1 {
-            resp = carburant_lib::get_lower_price(&data, args[2].as_str());
+    let station: CarburantStruct = match result {
+        Result::Ok(stations) => {
+            let Some(ret) = carburant_lib::get_lower_price(&stations, &lower_price) else{
+                println!("Aucun résultats possibles.");
+                return;
+            };
+            ret
         }
-        else {
-            resp = CarburantStruct::default();
-        }
+        Result::Err(e) => {
+            eprint!("{}", e);
+            return;
+        },
+    };
 
-        println!("Informations pour la station la moins chère selon le paramètre {} {} :", args[3].as_str(), args[4].as_str());
-        println!("Ville: {}  |  Adresse: {}  |  Prix {}: {}€", resp.ville, resp.adresse, resp.type_name, resp.prix);
-    }
+    println!("Informations pour la station la moins chère selon le paramètre {} {} :", flag, query);
+    println!("Ville: {}  |  Adresse: {}  |  Prix {}: {}€", station.ville, station.adresse, station.type_name, station.prix);
 }
 
-fn infos(long: usize) {
-    if long == 1 {
-        println!("Commande bientôt disponible.");
-    }
-    else{
-        println!("Nombre d'arguments trop élevés !");
-    }
+
+fn infos() {
+    println!("Commande bientôt disponible.");
 }
 
-fn list (long: usize) {
-    if long == 1 {
-        for (i, city) in carburant_lib::get_city_list().iter().enumerate() {
-            println!("Ville {} : {}", i, city);
+fn list() {
+    let list_res = carburant_lib::get_city_list();
+
+    match list_res {
+        Result::Ok(cities) => {
+            for (i, city) in cities.iter().enumerate() {
+                println!("Ville {} : {}", i, city);
+            };
         }
-    }
-    else{
-        println!("Nombre d'arguments trop élevés !");
-    }
-}
-
-fn help (long: usize) {
-    if long == 1 {
-        println!("commandes: [ update | search *2 'data' | version | author *3 | get *1 'carburant_type' *2 'data' | infos | list | help ]");
-        println!("*1 [ --lower-price, --upper-price ]");
-        println!("*2 [ --city, --postal-code, --address ]");
-        println!("*3 [ --data, --lib ]");
-        print!("Liste des carburants : [");
-
-        let carb_list: Vec<&str> = carburant_lib::get_carburant_list();
-        for (i, carb) in carb_list.iter().enumerate(){
-            if i != carb_list.len()-1 {
-                print!(" {},", carb);
-            }
-            else{
-                print!(" {} ]", carb);
-            }
-        }
-
-        println!("Pour lister les villes ==> commande list");
-
-        println!("Les paramètre et les commandes non disponible pour l'instant sont: [ infos ]");
-        println!("Les arguments non disponibles pour l'instant sont: [ --upper-price ]");
-    }
-    else{
-        println!("Nombre d'arguments trop élevés !");
+        Result::Err(e) => eprintln!("{}", e),
     }
 }
 
 fn main() {
-    let args: Vec<String> = env::args().skip(1).collect();
-    
-    if !args.is_empty() {
-        let long: usize = args.len();
+    let cli = Cli::parse();
 
-        match args[0].as_str() {
-            "update" => update(long),
-            "search" => search(long, args),
-            "version" => version(long),
-            "author" => author(long, args),
-            "get" => get(long, args),
-            "infos" => infos(long),
-            "list" => list(long),
-            "help" => help(long),
-            _ => println!("Commande invalide !")
-        };
-    }
-    else{
-        println!("Utilisation de la commande par défaut ==> help:\n");
-        help(1);
+    match cli.command {
+        Commands::Update => update(),
+        Commands::Search { city, postal_code, address } => search(city, postal_code, address),
+        Commands::Version => version(),
+        Commands::Author { data, lib } => author(data, lib),
+        Commands::Get { lower_price, city, postal_code, address } => get(lower_price, city, postal_code, address),
+        Commands::Infos => infos(),
+        Commands::List => list(),
     }
 }
