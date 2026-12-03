@@ -8,11 +8,12 @@ The application is a cli tool that allows you to get the lowest fuel prices for 
 - Fetch fuel prices from the French government data.
 - Retrieve information about gas stations, including location and available fuel types.
 - Support for multiple fuel types, including:
-    - SP95
-    - SP98
-    - E10
-    - E85
-    - Diesel
+    - `SP95`
+    - `SP98`
+    - `E10`
+    - `E85`
+    - `Gazole`
+    - `GPLc`
 - get lowest fuel prices for a specific fuel type and location.
 
 ### Installation
@@ -38,8 +39,8 @@ cargo run --release
 ```
 
 ### Future features
-- coming soon: allows you to get the highest fuel prices for a specific fuel type and location.
-- coming soon: allows you to get the average fuel prices for a specific fuel type and location.
+- `coming soon: allows you to get the highest fuel prices for a specific fuel type and location.`
+- `coming soon: allows you to get the average fuel prices for a specific fuel type and location.`
 
 ### Authors and acknowledgment
 - Author of the library: Nathan H
